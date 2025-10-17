@@ -1,0 +1,42 @@
+# start.ps1
+# Starts the PositivePrabhakar FastAPI app using venv python and uvicorn in background.
+# Creates PID and log files in D:\PositivePrabhakar\logs
+
+# --- CONFIG ---
+$ProjectPath = "D:\PositivePrabhakar"
+$VenvPython = Join-Path $ProjectPath "venv\Scripts\python.exe"
+$AppModule = "app:app"      # The FastAPI entry (ensure app.py defines app)
+$Host = "127.0.0.1"
+$Port = 8000
+$PidFile = Join-Path $ProjectPath "start.pid"
+$LogDir = Join-Path $ProjectPath "logs"
+$LogFile = Join-Path $LogDir "uvicorn.log"
+# ----------------
+
+# Ensure project directory
+Set-Location $ProjectPath
+
+# Create logs folder if missing
+if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Path $LogDir | Out-Null }
+
+# Check for existing process
+if (Test-Path $PidFile) {
+    try {
+        $oldPid = Get-Content $PidFile -ErrorAction Stop
+        if ($oldPid -and (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) {
+            Write-Output "Server already running with PID $oldPid."
+            exit 0
+        } else {
+            Remove-Item $PidFile -ErrorAction SilentlyContinue
+        }
+    } catch {}
+}
+
+# Start uvicorn
+$args = "-m uvicorn $AppModule --host $Host --port $Port"
+$proc = Start-Process -FilePath $VenvPython -ArgumentList $args -WorkingDirectory $ProjectPath -RedirectStandardOutput $LogFile -RedirectStandardError $LogFile -WindowStyle Hidden -PassThru
+
+# Save PID
+$proc.Id | Out-File -FilePath $PidFile -Encoding ascii
+Write-Output "✅ Started PositivePrabhakar AI server (PID $($proc.Id))"
+Write-Output "Logs: $LogFile"
